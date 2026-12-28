@@ -1448,8 +1448,9 @@ else if(ts>=1)result.confidence=55;
 else result.confidence=35
 }
 
-for(var i=0;i<lines.length;i++){
-var line=lines[i];
+for(var j=0;j<lines.length;j++){
+var line=lines[j];
+if(!line||typeof line!=='string')continue;
 if(line.length>3&&!/^\d+$/.test(line)&&!/rp/i.test(line)&&!/total|bayar|jumlah|subtotal|tanggal|date|no\.|kasir|cashier|slip|gaji|nama|id|periode|take home|thp|netto|bruto|gross/i.test(line)){
 result.merchant=line.slice(0,40);break
 }
