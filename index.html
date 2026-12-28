@@ -1448,8 +1448,9 @@ else if(ts>=1)result.confidence=55;
 else result.confidence=35
 }
 
-for(var i=0;i<lines.length;i++){
-var line=lines[i];
+for(var j=0;j<lines.length;j++){
+var line=lines[j];
+if(!line||typeof line!=='string')continue;
 if(line.length>3&&!/^\d+$/.test(line)&&!/rp/i.test(line)&&!/total|bayar|jumlah|subtotal|tanggal|date|no\.|kasir|cashier|slip|gaji|nama|id|periode|take home|thp|netto|bruto|gross/i.test(line)){
 result.merchant=line.slice(0,40);break
 }
@@ -1457,10 +1458,12 @@ result.merchant=line.slice(0,40);break
 
 var slipPerusahaanKw=['pt ','cv ','tbk','indonesia','group','corp','inc','ltd','persero','bank','holding'];
 if(result.type==='in'&&slipHits>=2){
-for(var i=0;i<lines.length;i++){
-var line=lines[i].trim();
-if(line.length>4&&line.length<50&&slipPerusahaanKw.some(function(k){return line.toLowerCase().indexOf(k)!==-1})){
-result.merchant=line.slice(0,40);break
+for(var k=0;k<lines.length;k++){
+var line2=lines[k];
+if(!line2||typeof line2!=='string')continue;
+var trimmed=line2.trim();
+if(trimmed.length>4&&trimmed.length<50&&slipPerusahaanKw.some(function(p){return trimmed.toLowerCase().indexOf(p)!==-1})){
+result.merchant=trimmed.slice(0,40);break
 }
 }
 }
