@@ -1371,16 +1371,20 @@ function parseReceiptText(text,mode){
 var lines=text.split('\n').map(function(l){return l.trim()}).filter(Boolean);
 var result={amounts:[],type:'out',category:'Lainnya',merchant:'',date:null,confidence:0,typeReason:''};
 var lowerAll=text.toLowerCase();
+
 var incomeKw=['gaji','salary','upah','take home pay','thp','tunjangan','insentif','bonus','komisi','thr','pemasukan','penerimaan','penghasilan','pendapatan','income','earning','payroll','dana masuk','transfer masuk','uang masuk','kredit','credit','cr ','cr:','received','incoming','refund','cashback','top up','topup','setoran','deposit','hasil investasi','dividen','bunga','penjualan','omzet','omset','reward','pengembalian dana','reimbursement','klaim'];
 var expenseKw=['bayar','pembayaran','beli','belanja','total belanja','total bayar','total harga','subtotal','tagihan','invoice','nota','struk','receipt','bill','payment','paid','purchase','transfer keluar','dana keluar','uang keluar','debit','db ','db:','pengeluaran','expense','biaya','ongkos','tarif','harga','price','potongan','diskon','cashback used','voucher used','tunai','cash','qris','kartu','cicilan','angsuran'];
 var incomeScore=0,expenseScore=0;
 var incomeHits=[],expenseHits=[];
+
 incomeKw.forEach(function(k){if(lowerAll.indexOf(k)!==-1){incomeScore+=k.length>6?2:1;incomeHits.push(k)}});
 expenseKw.forEach(function(k){if(lowerAll.indexOf(k)!==-1){expenseScore+=k.length>6?2:1;expenseHits.push(k)}});
+
 var slipGajiKw=['slip gaji','take home pay','thp','gaji pokok','tunjangan','potongan','netto','nett','gross','bruto','bpjs karyawan','pph 21','pajak penghasilan','nama karyawan','id karyawan','employee','periode gaji','salary slip'];
 var slipHits=0;
 slipGajiKw.forEach(function(k){if(lowerAll.indexOf(k)!==-1)slipHits++});
 if(slipHits>=2){incomeScore+=8;incomeHits.push('slip gaji')}
+
 var transferInKw=['transfer ke','dari','diterima dari','pengirim','sender','rekening tujuan','rekening penerima','berhasil diterima','transaksi berhasil','dana masuk'];
 var transferOutKw=['transfer dari','ke rekening','penerima','recipient','tujuan transfer','berhasil dikirim','transaksi keluar'];
 var tiHits=0,toHits=0;
@@ -1388,9 +1392,11 @@ transferInKw.forEach(function(k){if(lowerAll.indexOf(k)!==-1)tiHits++});
 transferOutKw.forEach(function(k){if(lowerAll.indexOf(k)!==-1)toHits++});
 if(tiHits>toHits&&tiHits>0){incomeScore+=3;incomeHits.push('transfer masuk')}
 if(toHits>tiHits&&toHits>0){expenseScore+=3;expenseHits.push('transfer keluar')}
+
 if(incomeScore>expenseScore){result.type='in';result.typeReason=incomeHits.slice(0,3).join(', ')}
 else if(expenseScore>incomeScore){result.type='out';result.typeReason=expenseHits.slice(0,3).join(', ')}
 else{result.type='out';result.typeReason='default'}
+
 var rx=/(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{4,})/gi;
 var cands=[],m;
 while((m=rx.exec(text))!==null){
@@ -1400,10 +1406,12 @@ if(val>0&&val<1e10&&val<100000000){
 cands.push({value:val,context:text.slice(Math.max(0,m.index-45),m.index+45),pos:m.index})
 }
 }
+
 var strongOut=['grand total','total bayar','total belanja','total harga','jumlah bayar','total','subtotal','amount','tagihan','nominal bayar'];
 var strongIn=['take home pay','thp','gaji bersih','gaji netto','netto','nett','diterima','diterima bersih','total diterima','jumlah diterima','total pemasukan','jumlah pemasukan','nominal masuk','dana diterima','saldo akhir','gaji pokok','total gaji','penghasilan bersih'];
 var medium=['harga','price','rp','idr','bayar','jumlah'];
 var negative=['kembali','kembalian','change','diskon','discount','potongan','pajak','pph','bpjs','cicilan','angsuran'];
+
 cands.forEach(function(c){
 var ctx=c.context.toLowerCase();
 var score=0;var isNeg=false;
@@ -1411,35 +1419,57 @@ strongIn.forEach(function(w){if(ctx.indexOf(w)!==-1)score+=5});
 strongOut.forEach(function(w){if(ctx.indexOf(w)!==-1)score+=4});
 medium.forEach(function(w){if(ctx.indexOf(w)!==-1)score+=1});
 negative.forEach(function(w){if(ctx.indexOf(w)!==-1){score-=4;if(w==='kembali'||w==='kembalian'||w==='change')isNeg=true}});
-if(result.type==='in'){strongIn.forEach(function(w){if(ctx.indexOf(w)!==-1)score+=3});strongOut.forEach(function(w){if(ctx.indexOf(w)!==-1)score-=2})}
-else{strongOut.forEach(function(w){if(ctx.indexOf(w)!==-1)score+=2});strongIn.forEach(function(w){if(ctx.indexOf(w)!==-1)score-=1})}
+if(result.type==='in'){
+strongIn.forEach(function(w){if(ctx.indexOf(w)!==-1)score+=3});
+strongOut.forEach(function(w){if(ctx.indexOf(w)!==-1)score-=2})
+}else{
+strongOut.forEach(function(w){if(ctx.indexOf(w)!==-1)score+=2});
+strongIn.forEach(function(w){if(ctx.indexOf(w)!==-1)score-=1})
+}
 var afterText=text.slice(c.pos+m[0].length,c.pos+m[0].length+20).toLowerCase();
 if(/^\s*-/.test(afterText))score-=3;
 if(/\(/.test(afterText)&&/\)/.test(afterText))score-=2;
 c.score=score;c.isNeg=isNeg
 });
+
 var filtered=cands.filter(function(c){return !c.isNeg});
 if(filtered.length===0)filtered=cands;
 filtered.sort(function(a,b){return b.score-a.score||b.value-a.value});
+
 var seen={};
 var top=filtered.filter(function(c){if(seen[c.value])return false;seen[c.value]=true;return true}).slice(0,5);
 result.amounts=top.map(function(c){return c.value});
-if(top.length>0){var ts=top[0].score;if(ts>=4)result.confidence=88;else if(ts>=2)result.confidence=70;else if(ts>=1)result.confidence=55;else result.confidence=35}
-for(var i=0;i<lines.length;i++){
-var line=lines[i];
+
+if(top.length>0){
+var ts=top[0].score;
+if(ts>=4)result.confidence=88;
+else if(ts>=2)result.confidence=70;
+else if(ts>=1)result.confidence=55;
+else result.confidence=35
+}
+
+// FIX: pakai var j, bukan var i — supaya tidak bentrok dengan loop utama
+for(var j=0;j<lines.length;j++){
+var line=lines[j];
+if(!line||typeof line!=='string')continue;
 if(line.length>3&&!/^\d+$/.test(line)&&!/rp/i.test(line)&&!/total|bayar|jumlah|subtotal|tanggal|date|no\.|kasir|cashier|slip|gaji|nama|id|periode|take home|thp|netto|bruto|gross/i.test(line)){
 result.merchant=line.slice(0,40);break
 }
 }
+
 var slipPerusahaanKw=['pt ','cv ','tbk','indonesia','group','corp','inc','ltd','persero','bank','holding'];
 if(result.type==='in'&&slipHits>=2){
-for(var i=0;i<lines.length;i++){
-var line=lines[i].trim();
-if(line.length>4&&line.length<50&&slipPerusahaanKw.some(function(k){return line.toLowerCase().indexOf(k)!==-1})){
-result.merchant=line.slice(0,40);break
+// FIX: pakai var k, bukan var i
+for(var k=0;k<lines.length;k++){
+var line2=lines[k];
+if(!line2||typeof line2!=='string')continue;
+var trimmed=line2.trim();
+if(trimmed.length>4&&trimmed.length<50&&slipPerusahaanKw.some(function(p){return trimmed.toLowerCase().indexOf(p)!==-1})){
+result.merchant=trimmed.slice(0,40);break
 }
 }
 }
+
 var catMap={
 'Makanan':['makan','resto','restoran','warung','cafe','kopi','bakso','nasi','ayam','food','drink','minuman','snack','indomaret','alfamart','supermarket','pasar','mart','starbucks','kfc','mcd','hokben','gofood','grabfood','shopee food','pizza','burger','donat','kue','bakery'],
 'Transport':['bensin','pertamax','pertalite','spbu','parkir','tol','gojek','grab','ojek','taxi','taksi','kereta','bus','tiket','bbm','shell','pertamina','transjakarta','mrt','lrt','krl','pesawat','travel'],
@@ -1454,6 +1484,7 @@ var catMap={
 'Hadiah':['hadiah','giveaway','undian','grand prize','doorprize','voucher','reward'],
 'Lainnya':[]
 };
+
 var catScores={};
 for(var cat in catMap){
 var sc=0;
@@ -1463,11 +1494,17 @@ if(sc>0)catScores[cat]=sc
 var bestCat='Lainnya',bestScore=0;
 for(var c in catScores){if(catScores[c]>bestScore){bestScore=catScores[c];bestCat=c}}
 if(bestScore>0)result.category=bestCat;
+
 if(result.type==='in'&&(result.category==='Lainnya'||result.category==='Makanan'||result.category==='Transport'||result.category==='Belanja'||result.category==='Tagihan'||result.category==='Hiburan'||result.category==='Kesehatan'||result.category==='Pendidikan')){
 if(slipHits>=2||incomeScore>=5){result.category='Gaji'}
 }
+
 var dm=text.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
-if(dm){var y=dm[3].length===2?'20'+dm[3]:dm[3];result.date=y+'-'+dm[2].padStart(2,'0')+'-'+dm[1].padStart(2,'0')}
+if(dm){
+var y=dm[3].length===2?'20'+dm[3]:dm[3];
+result.date=y+'-'+dm[2].padStart(2,'0')+'-'+dm[1].padStart(2,'0')
+}
+
 return result
 }
 function renderScanResult(parsed,text,mode){
